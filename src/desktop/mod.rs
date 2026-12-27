@@ -69,9 +69,10 @@ pub fn trash(path: &Path) -> Res<()> {
     })
 }
 
-/// Windows paths are case-insensitive.
+/// Windows paths are case-insensitive and may use short names (`RUNNER~1`).
 fn same_file(a: &Path, b: &Path) -> bool {
-    a == b || (cfg!(windows) && a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase())
+    let full = |p: &Path| Some(p.parent()?.canonicalize().ok()?.join(p.file_name()?).to_string_lossy().to_lowercase());
+    a == b || (cfg!(windows) && full(a).is_some_and(|a| Some(a) == full(b)))
 }
 
 pub fn untrash(path: &Path) -> Res<()> {
