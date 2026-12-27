@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/icon.png" width="112" alt=""></p>
+<p align="center"><img src="assets/icon.svg" width="112" alt=""></p>
 <h1 align="center">Pane Viewer</h1>
 <p align="center">A lightweight image viewer for Windows and Linux, written in Rust,<br>with glass controls that really blur and refract the image behind them.</p>
 
