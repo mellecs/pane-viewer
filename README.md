@@ -43,8 +43,9 @@ cargo run --release -- photo.jpg
 data/package-linux.sh        # tarball, .deb and AppImage (after cargo build --release)
 ```
 
-The Windows version is built from Linux with `gcc-mingw-w64-x86-64` and `nsis`; the exact
-steps are in [`ci.yml`](.github/workflows/ci.yml).
+On Windows, `cargo build --release` is enough; the installer is made with NSIS. The exact steps
+are in [`ci.yml`](.github/workflows/ci.yml). Do not link it with MinGW from Linux: the result
+crashes at startup.
 
 | File | Contents |
 | --- | --- |

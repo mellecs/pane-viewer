@@ -1,11 +1,6 @@
 ; Windows installer for the current user (no administrator needed).
 ; Usage: makensis -DVERSION=0.1.0 -DEXE=path\pane-viewer.exe data/windows.nsi
-; With -DX64 the installer itself is 64-bit (Debian's NSIS; the official one lacks it).
-!ifdef X64
-  Target amd64-unicode
-!else
-  Unicode true
-!endif
+Unicode true
 !include MUI2.nsh
 !include FileFunc.nsh
 

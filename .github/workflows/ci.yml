@@ -21,7 +21,7 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: rustup update stable && rustup default stable
       - run: cargo test --locked
 
@@ -30,7 +30,7 @@ jobs:
     # Oldest runner available, so the binary works with older glibc versions.
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - run: rustup update stable && rustup default stable
       - run: cargo build --release --locked
       - name: Package
@@ -44,27 +44,33 @@ jobs:
           dist/PaneViewer-x86_64.AppImage --version
           sudo apt-get install -y --no-install-recommends ./dist/*.deb
           pane-viewer --version
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux
           path: dist/*
 
+  # Built on Windows: executables linked with MinGW from Linux crash at startup.
   windows:
     if: github.event_name != 'pull_request'
-    runs-on: ubuntu-24.04
+    runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v5
-      - run: rustup update stable && rustup default stable && rustup target add x86_64-pc-windows-gnu
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64 nsis
-      - run: cargo build --release --locked --target x86_64-pc-windows-gnu
+      - uses: actions/checkout@v7
+      - run: rustup update stable && rustup default stable
+      - run: cargo build --release --locked
+        env:
+          # No Visual C++ runtime needed on the user's computer.
+          RUSTFLAGS: -C target-feature=+crt-static
+      - run: choco install nsis -y --no-progress
       - name: Package
+        shell: pwsh
         run: |
           mkdir dist
-          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-          exe="$PWD/target/x86_64-pc-windows-gnu/release/pane-viewer.exe"
-          cp "$exe" dist/PaneViewer-portable.exe
-          makensis -V2 -DX64 -DVERSION="$version" -DEXE="$exe" -DOUT="$PWD/dist/PaneViewer-setup.exe" data/windows.nsi
-      - uses: actions/upload-artifact@v4
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"').Matches[0].Groups[1].Value
+          $exe = "$PWD\target\release\pane-viewer.exe"
+          Copy-Item $exe dist\PaneViewer-portable.exe
+          & "${env:ProgramFiles(x86)}\NSIS\makensis.exe" -V2 "-DVERSION=$version" "-DEXE=$exe" "-DOUT=$PWD\dist\PaneViewer-setup.exe" data\windows.nsi
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v7
         with:
           name: windows
           path: dist/*
@@ -74,7 +80,7 @@ jobs:
     needs: windows
     runs-on: windows-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: windows
       - shell: pwsh
@@ -99,11 +105,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           ref: ${{ github.ref }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
