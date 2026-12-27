@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Pane Viewer
+GenericName=Image Viewer
+GenericName[es]=Visor de imágenes
+Comment=View and crop images
+Comment[es]=Ver y recortar imágenes
+Exec=pane-viewer %F
+Icon=pane-viewer
+Terminal=false
+StartupNotify=true
+StartupWMClass=pane-viewer
+Categories=Graphics;2DGraphics;RasterGraphics;Viewer;
+Keywords=picture;photo;image;imagen;foto;
+MimeType=image/jpeg;image/png;image/apng;image/gif;image/webp;image/tiff;image/x-tga;image/x-dds;image/bmp;image/vnd.microsoft.icon;image/vnd.radiance;image/x-exr;image/x-portable-bitmap;image/x-portable-graymap;image/x-portable-pixmap;image/x-portable-anymap;image/qoi;image/svg+xml;image/svg+xml-compressed;image/avif;image/heic;image/heif;image/jxl;

@@ -1,0 +1,115 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup update stable && rustup default stable
+      - run: cargo test --locked
+
+  linux:
+    if: github.event_name != 'pull_request'
+    # Oldest runner available, so the binary works with older glibc versions.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup update stable && rustup default stable
+      - run: cargo build --release --locked
+      - name: Package
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: |
+          mkdir -p "$HOME/bin"
+          curl -fsSL -o "$HOME/bin/appimagetool" https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x "$HOME/bin/appimagetool"
+          PATH="$HOME/bin:$PATH" data/package-linux.sh
+          dist/PaneViewer-x86_64.AppImage --version
+          sudo apt-get install -y --no-install-recommends ./dist/*.deb
+          pane-viewer --version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/*
+
+  windows:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - run: rustup update stable && rustup default stable && rustup target add x86_64-pc-windows-gnu
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gcc-mingw-w64-x86-64 nsis
+      - run: cargo build --release --locked --target x86_64-pc-windows-gnu
+      - name: Package
+        run: |
+          mkdir dist
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          exe="$PWD/target/x86_64-pc-windows-gnu/release/pane-viewer.exe"
+          cp "$exe" dist/PaneViewer-portable.exe
+          makensis -V2 -DX64 -DVERSION="$version" -DEXE="$exe" -DOUT="$PWD/dist/PaneViewer-setup.exe" data/windows.nsi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*
+
+  # The packaged files, on real Windows.
+  windows-install:
+    needs: windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+      - shell: pwsh
+        run: |
+          $dir = "$env:LOCALAPPDATA\Programs\Pane Viewer"
+          Start-Process .\PaneViewer-setup.exe /S -Wait
+          $app = Start-Process "$dir\pane-viewer.exe" -PassThru
+          Start-Sleep 5
+          if ($app.HasExited) { throw "The app closed by itself ($($app.ExitCode))" }
+          $app.Refresh()
+          "Window: $($app.MainWindowTitle), $([int]($app.WorkingSet64 / 1MB)) MB"
+          Stop-Process $app -Force
+          Start-Sleep 1
+          Start-Process "$dir\uninstall.exe" /S -Wait
+          Start-Sleep 5
+          if (Test-Path "$dir\pane-viewer.exe") { throw "Uninstalling left files behind" }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, linux, windows, windows-install]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          ref: ${{ github.ref }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+          (cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" --title "Pane Viewer ${GITHUB_REF_NAME#v}" --notes-file docs/release-notes.md dist/*

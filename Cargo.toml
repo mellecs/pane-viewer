@@ -1,0 +1,78 @@
+[package]
+name = "pane-viewer"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+description = "Lightweight image viewer with a glass look"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/mellecs/pane-viewer"
+
+[features]
+# Scripted driving (PANE_VIEWER_SCRIPT) for automated visual tests.
+uitest = []
+
+[dependencies]
+egui = { version = "0.38.1", default-features = false }
+egui-winit = { version = "0.38.1", default-features = false, features = ["wayland", "x11", "accesskit", "clipboard"] }
+egui_system_font_provider = "0.38.1"
+winit = { version = "0.30.13", default-features = false, features = ["rwh_06", "wayland", "wayland-dlopen", "x11"] }
+accesskit_winit = { version = "0.34.3", default-features = false }
+softbuffer = { version = "0.4.8", default-features = false, features = ["x11", "x11-dlopen"] }
+memmap2 = "0.9"
+image = "0.25.10"
+resvg = "0.51.0"
+jxl-oxide = { version = "0.12.6", features = ["image"] }
+kamadak-exif = "0.6.2"
+trash = "5.4.2"
+notify = "9.0.1"
+natord = "1.0.9"
+libc = "0.2"
+bytemuck = "1"
+moxcms = "0.8"
+rayon = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+jpeg-decoder = "0.3"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+ashpd = { version = "0.14.3", default-features = false, features = ["tokio", "file_chooser", "open_uri", "print", "settings", "wallpaper"] }
+tokio = { version = "1", features = ["rt", "macros"] }
+futures-util = "0.3"
+wayland-client = "0.31"
+wayland-backend = { version = "0.3", features = ["client_system", "dlopen"] }
+libloading = "0.8"
+
+[target.'cfg(windows)'.dependencies]
+sys-locale = "0.3"
+windows = { version = "0.62.2", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_Imaging",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Console",
+    "Win32_System_DataExchange",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_Registry",
+    "Win32_System_Variant",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+winresource = "0.1"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+codegen-units = 16
+strip = true
+panic = "unwind"
